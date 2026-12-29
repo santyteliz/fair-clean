@@ -8,19 +8,20 @@ const ficha = id => ({ ...ESCENA[id], ...(({ ingredientes, modo }) => ({ ingredi
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const DIST = 16, FOV = 25, ALTO = 2 * DIST * Math.tan(FOV / 2 * Math.PI / 180);
 
+const pausa = () => new Promise(q => setTimeout(q));
 export async function iniciar(lienzo) {
   const movil = innerWidth < 800;
   E.calidad(movil ? 1024 : 2048);
   const f = document.fonts; await Promise.all([...[500, 600, 700].map(w => f.load(w + ' 20px Quicksand')), f.load('20px Firma'), E.cargarGota()]);
-  const r = new T.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  await pausa(); const r = new T.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true, powerPreference: 'high-performance' });
   let nitidez = Math.min(devicePixelRatio, movil ? 1.75 : 2); r.setPixelRatio(nitidez); r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1;
-  const s = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, .1, 60); cam.position.z = DIST; s.environment = E.estudio(r);
+  const s = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, .1, 60); cam.position.z = DIST; await pausa(); s.environment = E.estudio(r); await pausa();
   const luz = new T.DirectionalLight(0xfff4e0, 1.5); luz.position.set(-5, 6, 8); s.add(luz); const contra = new T.DirectionalLight(0xffffff, 1.2); contra.position.set(6, 2, -5); s.add(contra);
 
   const fabrica = { limon: () => E.rodaja('limon'), naranja: () => E.rodaja('naranja'), lima: () => E.rodaja('lima'), rulo: () => E.rulo('limon'), hoja: () => E.hoja(), lavanda: E.lavanda, burbuja: E.burbuja, gota: () => E.gotaAgua(0xF5AE1C), grano: E.grano, media: () => E.mitad('limon'), entera: () => E.entera('naranja') };
   // Posición de lo que flota: [x, y, z, tamaño] en fracciones de pantalla
   const LUGAR = [[-.36, .27, -1, .85], [.34, .3, -2.5, .95], [.38, -.2, 1.2, .8], [-.25, -.13, 1.6, .62], [.17, .4, -3, .55], [.16, -.44, -2, .5], [-.46, -.02, -3, .6]];
-  const items = [], pausa = () => new Promise(q => setTimeout(q));
+  const items = [];
   // Deja texturas y programas listos en la placa para que nada se trabe al aparecer
   const calentar = async o => { o.traverse(m => { for (const q of [].concat(m.material || [])) for (const k of ['map', 'bumpMap']) if (q[k]) r.initTexture(q[k]); }); try { await r.compileAsync(o, cam, s); } catch { /* se compila al mostrarse */ } };
   function hacer(i) {
@@ -29,14 +30,12 @@ export async function iniciar(lienzo) {
     lista.slice(0, i && movil ? 5 : 7).forEach((q, j) => { const m = fabrica[q](), g = new T.Group(); g.add(m); m.rotation.set(j * 1.7 + .9, j * 2.1, j * .8); g.visible = false; s.add(g); fl.push({ g, m, l: LUGAR[j % 7], v: .12 + (j % 3) * .07, f: j * 1.9 + i, t: q === 'grano' ? 1.7 : q === 'burbuja' ? .75 : q === 'gota' ? 1.1 : 1 }); });
     return items[i] = { ...o, fl };
   }
-  const t0 = performance.now(); await calentar(hacer(0).raiz); for (const k of items[0].fl) await calentar(k.g);
-  // Los demás se arman de a uno: durante la entrada los que entren, el resto en ratos libres
+  await pausa(); hacer(0); await pausa(); await Promise.all([items[0].raiz, ...items[0].fl.map(k => k.g)].map(calentar));
+  // El resto se arma de a uno cuando la portada ya está a la vista
   const libre = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 900 }) : setTimeout(f, 120);
-  let sig = 1; const seguir = async () => { if (sig >= ORDEN.length) return; const o = hacer(sig++); o.raiz.visible = false; await calentar(o.raiz); libre(seguir); };
-  while (sig < ORDEN.length && performance.now() - t0 < 1500) { const o = hacer(sig++); o.raiz.visible = false; await pausa(); await calentar(o.raiz); }
-  const bid = E.bidon(ficha('detergente')); s.add(bid.raiz); bid.raiz.visible = false; bid.tapa.visible = false;
-  const bot = E.crear(ficha('detergente')); s.add(bot.raiz); bot.raiz.visible = false; bot.tapa.visible = false;
-  const chorro = new T.Mesh(new T.CylinderGeometry(.075, .05, 1, 20, 12), new T.MeshPhysicalMaterial({ color: 0xE6D670, roughness: .1, emissive: 0xE6D670, emissiveIntensity: .2, clearcoat: 1 })); chorro.geometry.translate(0, -.5, 0); chorro.visible = false; s.add(chorro); libre(seguir); libre(() => { calentar(bid.raiz); calentar(bot.raiz); });
+  let sig = 1; const seguir = async () => { if (sig >= ORDEN.length) return; if (!items[sig]) { const o = hacer(sig); o.raiz.visible = false; await calentar(o.raiz); } sig++; libre(seguir); };
+  let bid = null, bot = null; const recarga = () => { if (bid) return; bid = E.bidon(ficha('detergente')); s.add(bid.raiz); bid.raiz.visible = false; bid.tapa.visible = false; bot = E.crear(ficha('detergente')); s.add(bot.raiz); bot.raiz.visible = false; bot.tapa.visible = false; };
+  const chorro = new T.Mesh(new T.CylinderGeometry(.075, .05, 1, 20, 12), new T.MeshPhysicalMaterial({ color: 0xE6D670, roughness: .1, emissive: 0xE6D670, emissiveIntensity: .2, clearcoat: 1 })); chorro.geometry.translate(0, -.5, 0); chorro.visible = false; s.add(chorro); 
   const bidones = {}; let W = 1;
   // El lienzo cubre la pantalla con la barra del navegador escondida; el encuadre usa el alto con la barra visible
   const capa = document.querySelector('.capa'); let mw = 0, mh = 0;
@@ -80,7 +79,7 @@ export async function iniciar(lienzo) {
       });
     });
     // Recarga: el bidón se inclina y llena la botella chica
-    const R = st.enRecarga && F == null; bid.raiz.visible = bot.raiz.visible = R; chorro.visible = false;
+    const R = st.enRecarga && F == null; if (R) recarga(); if (bid) bid.raiz.visible = bot.raiz.visible = R; chorro.visible = false;
     if (R) {
       const p = st.recarga, e = ss(-.25, .1, st.recPre), incl = ss(.1, .34, p) - ss(.86, 1, p) * .55, k = alto ? .42 * mix(1, ap, .6) : .78, kb = alto ? .44 * mix(1, ap, .6) : .82, bx = alto ? -W * .17 : W * .1, by = alto ? -ALTO * (.04 - (1 - ap) * .12) : -ALTO * .17, lleno = ss(.3, .88, p), ang = incl * 1.92;
       pose(bot, bx, by - (1 - e) * 5, 0, kb, .04, .25 + giro, 0); bot.liq.nivel(.04 + lleno * .95);
@@ -94,6 +93,6 @@ export async function iniciar(lienzo) {
   }
   // Fotos fijas para la grilla, el carrito y los equipos sin 3D
   function foto(i, w, h, giroY = -.25, z = 1) { const viejo = [r.getPixelRatio(), r.getSize(new T.Vector2())]; r.setPixelRatio(1); r.setSize(w, h, false); cam.clearViewOffset(); cam.aspect = w / h; cam.updateProjectionMatrix(); s.children.forEach(o => { if (o.isGroup || o.isMesh) o.visible = false; }); const o = typeof i === 'string' ? (bidones[i] ||= (() => { const q = E.bidon(ficha(i)); s.add(q.raiz); return q; })()) : hacer(i); o.raiz.visible = true; o.raiz.position.set(0, 0, 0); o.raiz.rotation.set(.05, giroY, 0); o.raiz.scale.setScalar(z * 1.4); if (o.tapa) o.tapa.visible = true; if (o.etiqueta) despiece(o, 0); r.render(s, cam); const u = lienzo.toDataURL('image/png'); r.setPixelRatio(viejo[0]); medir(true); return u; }
-  return { pintar, foto, arrastrar, reiniciarGiro: () => { giro = vgiro = 0; } };
+  return { pintar, foto, completar: () => { libre(seguir); libre(async () => { recarga(); await calentar(bid.raiz); await calentar(bot.raiz); }); }, arrastrar, reiniciarGiro: () => { giro = vgiro = 0; } };
 }
 export { cl, mix, ss };

@@ -34,7 +34,7 @@ const ids = ['arriba', 'frase', 'desarme', 'linea', 'recarga', 'historia', 'tien
 const N = lista.length;
 const capa = $('.capa');
 function medir() {
-  vh = capa.clientHeight; const y0 = scrollY; for (const id of ids) { const r = $('#' + id).getBoundingClientRect(); S[id] = { a: r.top + y0, h: r.height }; }
+  vh = capa.clientHeight; const y0 = scrollY; S.pie = $('footer').getBoundingClientRect().top + y0; for (const id of ids) { const r = $('#' + id).getBoundingClientRect(); S[id] = { a: r.top + y0, h: r.height }; }
   const c = (y, f, l, t) => ({ y, c: [f, l, t].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))) });
   const E = id => [ESCENA[id].fondo, ESCENA[id].luz, ESCENA[id].tinta], m = E('multiuso'), L = S.linea, paso = (L.h - vh) / (N - 1);
   stops = [c(0, ...m), c(S.frase.a - vh * .3, ...m), c(S.frase.a + vh * .5, '#D9774F', '#F2A67E', '#3B0F07'), c(S.desarme.a - vh * .55, '#D9774F', '#F2A67E', '#3B0F07'), c(S.desarme.a + vh * .1, '#54190D', '#B04E2B', '#FFE3C2'), c(L.a - vh * .75, '#54190D', '#B04E2B', '#FFE3C2'), c(L.a - vh * .2, ...m)];
@@ -45,12 +45,15 @@ function medir() {
 const prog = id => (scrollY - S[id].a) / Math.max(1, S[id].h - vh);
 let listo = false, esc3d = null, F = null, ultimo = -1, tick = 0; const raiz = document.documentElement.style;
 const capas = { nombres: $$('#nombres span'), datos: $$('.dato'), puntos: $$('.puntos button'), notas: $$('.nota'), dichos: $$('.decir span'), dentro: $('.dentro'), cifra: $('.cifra'), cual: $('.cual'), fotos: $$('.collage img'), enorme: $$('#historia .enorme span') };
+// El navegador del celular pinta sus barras (arriba y abajo) con este color
+const tiendaY0 = y => y > S.tienda.a - 40, tema = $('meta[name=theme-color]'); let conBarra = false, cBarra = '', tBarra = 0;
+function barra(c) { if (!conBarra || c === cBarra) return; cBarra = c; raiz.backgroundColor = c; const t = performance.now(); clearTimeout(tBarra); tBarra = setTimeout(() => tema.setAttribute('content', c), t - (barra.u || 0) > 120 ? 0 : 120); barra.u = t; }
 function cuadro(ms) {
   lenis?.raf(ms); const y = scrollY, t = ms / 1000;
   // color de fondo
   let i = 1; while (i < stops.length - 1 && stops[i].y < y) i++; const a = stops[i - 1], b = stops[i], k = ss(a.y, b.y, y), col = a.c.map((q, j) => `rgb(${q.map((v, n) => Math.round(v + (b.c[j][n] - v) * k)).join()})`);
-  const oscuro = y > S.historia.a - 40; if (!F) { raiz.setProperty('--f', col[0]); raiz.setProperty('--l', col[1]); raiz.setProperty('--t', col[2]); }
-  const tiendaY = y > S.tienda.a - 40, h = oscuro ? (tiendaY ? '#1F2A17' : '#17240F') : ''; $('header').style.cssText = h ? `--h:${h};--hf:#fff;background:${tiendaY ? '#fff' : '#8FA47D'}` : '';
+  const oscuro = y > S.historia.a - 40; barra(F ? ESCENA[ORDEN[F.i]].fondo : y + vh * .6 > S.pie ? '#8FA47D' : tiendaY0(y) ? '#FFFFFF' : oscuro ? '#8FA47D' : col[0]); if (!F) { raiz.setProperty('--f', col[0]); raiz.setProperty('--l', col[1]); raiz.setProperty('--t', col[2]); }
+  const tiendaY = y > S.tienda.a - 40, h = oscuro ? (tiendaY ? '#1F2A17' : '#17240F') : ''; $('header').style.cssText = h ? `--h:${h};--hf:#fff;background:${tiendaY && y < S.pie - 60 ? '#fff' : '#8FA47D'}` : '';
   // textos
   const pf = prog('frase'), pd = prog('desarme'), pl = cl(prog('linea')), pr = prog('recarga');
   const q = pl * (N - 1), ent = Math.floor(q), linea = Math.min(N - 1, ent + ss(.22, .78, q - ent)), enLinea = y > S.linea.a - 1 && y < S.recarga.a - vh * .02, enRec = y >= S.recarga.a - vh * .5;
@@ -100,11 +103,14 @@ $('#abrir').onclick = () => $('#carrito').showModal(); $('#finalizar').onclick =
 
 /* ---------- Arranque ---------- */
 history.scrollRestoration = 'manual'; lenis?.stop();
-await document.fonts.load('900 20px Unbounded'); medir(); let anchoAnt = innerWidth, altoAnt = vh;
+medir(); document.fonts.load('900 20px Unbounded').then(medir); let anchoAnt = innerWidth, altoAnt = vh;
 addEventListener('resize', () => { if (innerWidth === anchoAnt && capa.clientHeight === altoAnt) return; medir(); anchoAnt = innerWidth; altoAnt = vh; ultimo = -1; }); new ResizeObserver(medir).observe($('#pagina'));
-const color = $('meta[name=theme-color]'); setInterval(() => { const c = $('header').style.background || getComputedStyle(document.body).backgroundColor; if (listo && color.content !== c) color.content = c; }, 400);
-await window.intro.dibujada; // primero el logo, después el trabajo pesado
-try { const m = await import('./escena.js'); esc3d = await m.iniciar($('#lienzo')); $$('.frente').forEach(esc3d.arrastrar); esc3d.arrastrar($('.zona')); window.__escena = esc3d; }
-catch (e) { console.info('Sin 3D, se usan fotos.', e.message); document.body.classList.add('sin3d'); }
-await window.intro.dicha; requestAnimationFrame(cuadro); await new Promise(requestAnimationFrame);
-listo = true; document.body.classList.remove('cargando'); lenis?.start(); window.intro.salir();
+const carga = (async () => {
+  try { const m = await import('./escena.js'); await window.intro.dibujada; const e = await m.iniciar($('#lienzo')); $$('.frente').forEach(e.arrastrar); e.arrastrar($('.zona')); esc3d = window.__escena = e; }
+  catch (e) { console.info('Sin 3D, se usan fotos.', e.message); document.body.classList.add('sin3d'); }
+})();
+// Se entra apenas está listo. Si el equipo es lento no se espera: el envase aparece volando cuando termina
+await window.intro.dicha; await Promise.race([carga, new Promise(r => setTimeout(r, 900))]);
+requestAnimationFrame(cuadro); await new Promise(requestAnimationFrame);
+listo = true; document.body.classList.remove('cargando'); lenis?.start(); setTimeout(() => { conBarra = true; }, quieto ? 0 : 330);
+await window.intro.salir(); await carga; setTimeout(() => esc3d?.completar(), 700);

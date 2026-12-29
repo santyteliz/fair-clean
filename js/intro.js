@@ -1,5 +1,6 @@
 // Animación de entrada. Se carga sola y primero, sin esperar al 3D.
 window.intro = (() => {
+  let repetida = false; try { repetida = !!sessionStorage.getItem('entrada'); sessionStorage.setItem('entrada', '1'); } catch { /* sin almacenamiento */ }
   const el = document.getElementById('intro'), telon = el.querySelector('path'), logo = el.querySelector('.logo'), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const espera = ms => new Promise(r => setTimeout(r, ms)); let saltar; const salto = new Promise(r => saltar = r); el.addEventListener('click', () => saltar());
   // Telón verde con un agujero en forma de gota de escala k
@@ -11,12 +12,12 @@ window.intro = (() => {
   pintar(0);
   const fuera = () => el.remove();
   return {
-    dibujada: quieto ? Promise.resolve() : Promise.race([espera(1330), salto]),
-    dicha: quieto ? espera(500) : Promise.race([espera(3300), salto]),
+    dibujada: quieto ? Promise.resolve() : Promise.race([espera(620), salto]),
+    dicha: quieto ? espera(200) : Promise.race([espera(repetida ? 1000 : 1950), salto]),
     salir: () => new Promise(fin => {
       el.classList.add('fin'); if (quieto) { fuera(); return fin(); }
-      logo.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'both' });
-      const t0 = performance.now(), max = Math.hypot(innerWidth, innerHeight) / 52, paso = t => { const k = Math.min(1, Math.max(0, (t - t0 - 160) / 1050)), e = k * k * k * (k * (k * 6 - 15) + 10); pintar(e * max); k < 1 ? requestAnimationFrame(paso) : (fuera(), fin()); }; requestAnimationFrame(paso);
+      logo.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'both' });
+      const t0 = performance.now(), max = Math.hypot(innerWidth, innerHeight) / 52, paso = t => { const k = Math.min(1, Math.max(0, (t - t0 - 40) / 760)), e = k * k * k * (k * (k * 6 - 15) + 10); pintar(e * max); k < 1 ? requestAnimationFrame(paso) : (fuera(), fin()); }; requestAnimationFrame(paso);
     }),
   };
 })();
