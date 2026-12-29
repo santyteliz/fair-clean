@@ -13,7 +13,7 @@ export async function iniciar(lienzo) {
   const movil = innerWidth < 800;
   E.calidad(movil ? 1024 : 2048);
   const f = document.fonts; await Promise.all([...[500, 600, 700].map(w => f.load(w + ' 20px Quicksand')), f.load('20px Firma'), E.cargarGota()]);
-  await pausa(); const r = new T.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  await pausa(); const r = new T.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true, powerPreference: 'high-performance' }); r.debug.checkShaderErrors = false;
   let nitidez = Math.min(devicePixelRatio, movil ? 1.75 : 2); r.setPixelRatio(nitidez); r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1;
   const s = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, .1, 60); cam.position.z = DIST; await pausa(); s.environment = E.estudio(r); await pausa();
   const luz = new T.DirectionalLight(0xfff4e0, 1.5); luz.position.set(-5, 6, 8); s.add(luz); const contra = new T.DirectionalLight(0xffffff, 1.2); contra.position.set(6, 2, -5); s.add(contra);
@@ -27,10 +27,12 @@ export async function iniciar(lienzo) {
   function hacer(i) {
     if (items[i]) return items[i]; const id = ORDEN[i], o = E.crear(ficha(id)), fl = []; s.add(o.raiz);
     const lista = i ? [...ESCENA[id].flota, ...ESCENA[id].flota] : ['limon', 'entera', 'media', 'rulo', 'naranja', 'limon', 'naranja'];
-    lista.slice(0, i && movil ? 5 : 7).forEach((q, j) => { const m = fabrica[q](), g = new T.Group(); g.add(m); m.rotation.set(j * 1.7 + .9, j * 2.1, j * .8); g.visible = false; s.add(g); fl.push({ g, m, l: LUGAR[j % 7], v: .12 + (j % 3) * .07, f: j * 1.9 + i, t: q === 'grano' ? 1.7 : q === 'burbuja' ? .75 : q === 'gota' ? 1.1 : 1 }); });
+    lista.slice(0, i && movil ? 5 : 7).forEach((q, j) => { const m = fabrica[q](), g = new T.Group(); g.add(m); m.rotation.set(j * 1.7 + .9, j * 2.1, j * .8); g.visible = false; s.add(g); fl.push({ g, m, ok: i > 0, ap: 0, l: LUGAR[j % 7], v: .12 + (j % 3) * .07, f: j * 1.9 + i, t: q === 'grano' ? 1.7 : q === 'burbuja' ? .75 : q === 'gota' ? 1.1 : 1 }); });
     return items[i] = { ...o, fl };
   }
-  await pausa(); hacer(0); await pausa(); await Promise.all([items[0].raiz, ...items[0].fl.map(k => k.g)].map(calentar));
+  await pausa(); hacer(0); await pausa(); await calentar(items[0].raiz);
+  // Primero la botella; las frutas entran a medida que están listas
+  const frutas = async () => { for (const k of items[0].fl) { await calentar(k.g); k.ok = true; await pausa(); } };
   // El resto se arma de a uno cuando la portada ya está a la vista
   const libre = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 900 }) : setTimeout(f, 120);
   let sig = 1; const seguir = async () => { if (sig >= ORDEN.length) return; if (!items[sig]) { const o = hacer(sig); o.raiz.visible = false; await calentar(o.raiz); } sig++; libre(seguir); };
@@ -74,7 +76,7 @@ export async function iniciar(lienzo) {
         if (F != null) { vis = F.i === i && j < 3 && !alto; x = -W * .24 + (j - 1) * W * .19; y = [1.9, -2.4, 2.2][j]; z = -2; sc *= .7 * F.k; }
         else if (st.enLinea) { x += d * W * (1.15 + (j % 3) * .35); y += d * (j % 2 ? 2 : -2); }
         else if (!i) { const h = st.frase, q = ss(0, .3, st.desp + (st.despPre < 0 ? 0 : 0)), b = ss(-.5, .15, st.despPre); y += (h * (2.4 + j * .7) + st.hero * (.8 + j * .4)) * (1 + (j % 3) * .3); if (h > .4) y -= ALTO * 1.35 * ss(.4, 1, h); const vuelve = ss(.88, 1, st.desp); sc *= mix(1 - b * .9999, 1, vuelve); x *= mix(1 + b * .5, 1, vuelve); if (vuelve) y = k.l[1] * ALTO; sc *= ss(j * .06, .5 + j * .07, ini); }
-        k.g.visible = vis && sc > .01; if (!k.g.visible) return;
+        if (k.ok) k.ap = quieto || i ? 1 : Math.min(1, k.ap + dt / .7); sc *= 1 - Math.pow(1 - k.ap, 3); k.g.visible = vis && sc > .01; if (!k.g.visible) return;
         k.g.position.set(x + raton.sx * -(z + 4) * .25, y + Math.sin(tt * .7 + k.f) * .16 + raton.sy * (z + 4) * .2, z); k.g.scale.setScalar(sc); k.g.rotation.set(tt * k.v + st.giroScroll * .0012 * (j % 2 ? 1 : -1), tt * k.v * .8 + k.f, st.giroScroll * .0007);
       });
     });
@@ -93,6 +95,6 @@ export async function iniciar(lienzo) {
   }
   // Fotos fijas para la grilla, el carrito y los equipos sin 3D
   function foto(i, w, h, giroY = -.25, z = 1) { const viejo = [r.getPixelRatio(), r.getSize(new T.Vector2())]; r.setPixelRatio(1); r.setSize(w, h, false); cam.clearViewOffset(); cam.aspect = w / h; cam.updateProjectionMatrix(); s.children.forEach(o => { if (o.isGroup || o.isMesh) o.visible = false; }); const o = typeof i === 'string' ? (bidones[i] ||= (() => { const q = E.bidon(ficha(i)); s.add(q.raiz); return q; })()) : hacer(i); o.raiz.visible = true; o.raiz.position.set(0, 0, 0); o.raiz.rotation.set(.05, giroY, 0); o.raiz.scale.setScalar(z * 1.4); if (o.tapa) o.tapa.visible = true; if (o.etiqueta) despiece(o, 0); r.render(s, cam); const u = lienzo.toDataURL('image/png'); r.setPixelRatio(viejo[0]); medir(true); return u; }
-  return { pintar, foto, completar: () => { libre(seguir); libre(async () => { recarga(); await calentar(bid.raiz); await calentar(bot.raiz); }); }, arrastrar, reiniciarGiro: () => { giro = vgiro = 0; } };
+  return { pintar, foto, completar: async () => { await frutas(); libre(seguir); libre(async () => { recarga(); await calentar(bid.raiz); await calentar(bot.raiz); }); }, arrastrar, reiniciarGiro: () => { giro = vgiro = 0; } };
 }
 export { cl, mix, ss };
