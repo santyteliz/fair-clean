@@ -113,4 +113,4 @@ const carga = (async () => {
 await window.intro.dicha; await Promise.race([carga, new Promise(r => setTimeout(r, 900))]);
 requestAnimationFrame(cuadro); await new Promise(requestAnimationFrame);
 listo = true; document.body.classList.remove('cargando'); lenis?.start(); setTimeout(() => { conBarra = true; }, quieto ? 0 : 330);
-await window.intro.salir(); await carga; setTimeout(() => esc3d?.completar(), 60);
+await window.intro.salir(); await carga; setTimeout(() => esc3d?.completar(), 1500);

@@ -139,9 +139,9 @@ export function crear(p) { const o = { gatillo: botellaChica, flip: botellaChica
 export function bidon(p) {
   const g = new T.Group(), s = new T.Shape(); s.moveTo(-1.5, .35); s.quadraticCurveTo(-1.5, 0, -1.15, 0); s.lineTo(1.15, 0); s.quadraticCurveTo(1.5, 0, 1.5, .35); s.lineTo(1.5, 3.35); s.quadraticCurveTo(1.5, 3.7, 1.28, 3.95); s.lineTo(.98, 4.3); s.quadraticCurveTo(.8, 4.5, .5, 4.5); s.lineTo(-.05, 4.5); s.quadraticCurveTo(-.36, 4.5, -.5, 4.25); s.quadraticCurveTo(-.6, 4, -.9, 4); s.lineTo(-1.2, 4); s.quadraticCurveTo(-1.5, 4, -1.5, 3.7); s.lineTo(-1.5, .35);
   const a = new T.Path(); a.moveTo(-.02, 3.86); a.lineTo(.72, 3.86); a.quadraticCurveTo(.94, 3.86, .92, 4); a.quadraticCurveTo(.88, 4.2, .66, 4.2); a.lineTo(.06, 4.2); a.quadraticCurveTo(-.16, 4.2, -.16, 4.02); a.quadraticCurveTo(-.16, 3.86, -.02, 3.86); s.holes.push(a);
-  const m = new T.MeshPhysicalMaterial({ color: 0xf4f3ee, roughness: .5, clearcoat: .2, sheen: .3, envMapIntensity: .8 }), c = new T.ExtrudeGeometry(s, { depth: .75, bevelEnabled: true, bevelSize: .16, bevelThickness: .26, bevelSegments: 10, curveSegments: 22 }); c.translate(0, 0, -.375); g.add(new T.Mesh(c, m));
+  const m = new T.MeshPhysicalMaterial({ color: 0xf4f3ee, roughness: .5, clearcoat: .2, envMapIntensity: .8 }), c = new T.ExtrudeGeometry(s, { depth: .75, bevelEnabled: true, bevelSize: .16, bevelThickness: .26, bevelSegments: 10, curveSegments: 22 }); c.translate(0, 0, -.375); g.add(new T.Mesh(c, m));
   const boca = new T.Group(); boca.position.set(-1.02, 4.12, 0); boca.add(malla(new T.CylinderGeometry(.34, .36, .22, 40), m)); const tapa = malla(acanalado(.42, .36, 36, .02), BLANCO(), .12); boca.add(tapa); g.add(boca);
-  const t = etiqueta({ ...p, cont: '5 L', bio: false }, 2.35, .84), e = new T.Mesh(new T.PlaneGeometry(2.3, 2.35), new T.MeshPhysicalMaterial({ map: t, roughness: .5, clearcoat: .2 })); t.repeat.x = .87; t.offset.x = .065; e.position.set(.02, 1.72, .642); g.add(e);
+  const t = etiqueta({ ...p, cont: '5 L', bio: false }, 2.35, .84), e = new T.Mesh(new T.PlaneGeometry(2.3, 2.35), new T.MeshPhysicalMaterial({ map: t, roughness: .5, clearcoat: .2, side: T.DoubleSide })); t.repeat.x = .87; t.offset.x = .065; e.position.set(.02, 1.72, .642); g.add(e);
   const caja = new T.Group(); g.position.y = -2.3; caja.add(g); return { raiz: caja, g, boca, tapa };
 }
 
